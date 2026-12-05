@@ -179,6 +179,7 @@ export class OpenCodeAdapter implements AgentAdapter {
     let errorMessage: string | undefined;
     let hasError = false;
     let lastAssistantMessage: string | undefined;
+    let lastTextPartId: string | undefined;
 
     const push = (line: string): void => {
       if (!line.trim()) return;
@@ -201,11 +202,22 @@ export class OpenCodeAdapter implements AgentAdapter {
         model = event.model;
       }
 
-      // OpenCode 1.x: one line per part (see opencode-event-parser.ts).
+      // v2 emits recoverable retries with an error envelope, but only
+      // a top-level error indicates failure of the run itself.
+      if (event.type === "retry") return;
+
+      // Both CLI generations emit one line per part (see opencode-event-parser.ts).
       if (event.part && typeof event.part === "object") {
         const part = event.part;
-        if (event.type === "text" && typeof part.text === "string" && part.text.trim()) {
-          lastAssistantMessage = part.text;
+        if (event.type === "text" && typeof part.text === "string") {
+          const id = typeof part.id === "string" ? part.id : undefined;
+          // v2 can emit additional text for an already printed part.
+          if (id !== undefined && id === lastTextPartId) {
+            lastAssistantMessage = ((lastAssistantMessage ?? "") + part.text).slice(0, 201);
+          } else if (part.text.trim()) {
+            lastAssistantMessage = part.text.slice(0, 201);
+            lastTextPartId = id;
+          }
         }
         if (event.type === "step_finish") {
           const t = part.tokens ?? {};

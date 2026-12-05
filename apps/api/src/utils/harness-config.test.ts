@@ -8,6 +8,7 @@ import {
   cursorMcpJson,
   EXPORT_GEMINI_HOME,
   EXPORT_OPENCODE_CONFIG,
+  EXPORT_OPENCODE_V2_BASE_URL,
   geminiSettingsJson,
   opencodeConfigJson,
   removeRunHome,
@@ -148,6 +149,23 @@ describe("launch lines", () => {
     expect(
       bash(opencode, { OPTIO_OPENCODE_CONFIG: "/home/agent/optio/runs/r1/opencode/opencode.json" }),
     ).toBe("/home/agent/optio/runs/r1/opencode/opencode.json");
+  });
+
+  it("passes the OpenCode v2 gateway as JSON alongside the run config", () => {
+    const lines = [
+      ...EXPORT_OPENCODE_CONFIG,
+      EXPORT_OPENCODE_V2_BASE_URL,
+      'printf "%s\n" "${OPENCODE_CONFIG:-unset}" "${OPENCODE_CONFIG_CONTENT:-unset}"',
+    ];
+    expect(bash(lines)).toBe("unset\nunset");
+    const path = "/home/agent/optio/runs/r1/opencode/opencode.json";
+    const baseURL = "https://gateway.example/v1?x='$(echo not-a-command)'";
+    const [file, content] = bash(lines, {
+      OPTIO_OPENCODE_CONFIG: path,
+      OPENAI_BASE_URL: baseURL,
+    }).split("\n");
+    expect(file).toBe(path);
+    expect(JSON.parse(content)).toEqual({ provider: { openai: { options: { baseURL } } } });
   });
 
   it("names Copilot's config file with an @, quoted", () => {

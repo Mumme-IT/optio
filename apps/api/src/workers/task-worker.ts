@@ -29,11 +29,8 @@ import {
   describeError,
   stripNul,
 } from "@optio/shared";
-import {
-  getAdapter,
-  OPENCODE_AUTO_APPROVE_FLAG,
-  opencodeHeadlessEnabled,
-} from "@optio/agent-adapters";
+import { getAdapter } from "@optio/agent-adapters";
+import { opencodeRunCommand } from "../services/opencode-run-command.js";
 import { getEventParser } from "../services/event-parsers.js";
 import { checkExistingPr, type ExistingPr } from "../services/pr-detection-service.js";
 import { detectTaskPrs } from "../services/task-pr-service.js";
@@ -95,12 +92,7 @@ import {
   connectionShellEnv,
 } from "../services/agent-environment-service.js";
 import { EXPORT_CODEX_API_KEY, EXPORT_CODEX_HOME } from "../utils/codex-config.js";
-import {
-  copilotMcpConfigFlag,
-  EXPORT_GEMINI_HOME,
-  EXPORT_OPENCODE_CONFIG,
-  runHome,
-} from "../utils/harness-config.js";
+import { copilotMcpConfigFlag, EXPORT_GEMINI_HOME, runHome } from "../utils/harness-config.js";
 import { applyGitAccess, requiredGitTokenSecret } from "../services/git-access-env.js";
 import { activityFlusher } from "../services/activity-flush.js";
 import { TASK_CLAIM_KEY, withClaimLock } from "../services/claim-lock.js";
@@ -1689,27 +1681,11 @@ export function buildAgentCommand(
         `  -p "$OPTIO_PROMPT"`,
       ];
     }
-    case "opencode": {
-      const modelFlag = env.OPTIO_OPENCODE_MODEL
-        ? ` --model ${shellQuote(env.OPTIO_OPENCODE_MODEL)}`
-        : "";
-      const agentFlag = env.OPTIO_OPENCODE_AGENT
-        ? ` --agent ${shellQuote(env.OPTIO_OPENCODE_AGENT)}`
-        : "";
-      const resumeFlag = opts?.resumeSessionId
-        ? ` --session ${shellQuote(opts.resumeSessionId)}`
-        : "";
-      const autoApprove = opencodeHeadlessEnabled() ? ` ${OPENCODE_AUTO_APPROVE_FLAG}` : "";
-      // `opencode run` reads stdin to EOF before it starts whenever stdin is
-      // not a TTY; the pod exec hands it a pipe that never closes.
+    case "opencode":
       return [
         `echo "[optio] Running OpenCode (experimental)..."`,
-        ...EXPORT_OPENCODE_CONFIG,
-        // With the headless rules on, approve what no rule denies, so a
-        // headless ask never aborts (#585).
-        `opencode run --format json${autoApprove}${modelFlag}${agentFlag}${resumeFlag} "$OPTIO_PROMPT" </dev/null`,
+        ...opencodeRunCommand(env, opts?.resumeSessionId),
       ];
-    }
     case "gemini": {
       const geminiModelFlag = env.OPTIO_GEMINI_MODEL
         ? ` -m ${shellQuote(env.OPTIO_GEMINI_MODEL)}`

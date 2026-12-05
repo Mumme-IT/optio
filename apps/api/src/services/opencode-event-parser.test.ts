@@ -372,3 +372,34 @@ describe("parseOpenCodeEvent — OpenCode 1.x part events", () => {
     ]);
   });
 });
+
+describe("parseOpenCodeEvent — OpenCode v2.4", () => {
+  it("joins a tool's call and result by the v2 tool ID", () => {
+    const event = {
+      type: "tool_use",
+      timestamp: 1,
+      sessionID: "ses_v2",
+      part: {
+        partID: "prt_event",
+        id: "tool_v2",
+        type: "tool",
+        tool: "read",
+        state: { status: "completed", input: { filePath: "README.md" }, output: "project notes" },
+      },
+    };
+    const result = parseOpenCodeEvent(JSON.stringify(event), TASK_ID);
+    expect(result.sessionId).toBe("ses_v2");
+    expect(result.entries.map((entry) => [entry.type, entry.metadata?.toolUseId])).toEqual([
+      ["tool_use", "tool_v2"],
+      ["tool_result", "tool_v2"],
+    ]);
+  });
+
+  it("shows a v2 run error but treats retry as non-terminal", () => {
+    const error = { type: "api", message: "provider unavailable" };
+    const parse = (type: string) =>
+      parseOpenCodeEvent(JSON.stringify({ type, sessionID: "ses_v2", error }), TASK_ID);
+    expect(parse("retry").entries).toEqual([]);
+    expect(parse("error").entries).toMatchObject([{ type: "error", content: error.message }]);
+  });
+});

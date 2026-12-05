@@ -92,6 +92,7 @@ export interface TerminalManagerOptions {
   getHookServerPort: () => number;
   /** What this machine's `claude` accepts (see probeClaudeCli), once probed. */
   getClaudeCaps?: () => ClaudeCliCaps | null;
+  openCodeV2?: boolean;
   onStatus?: (line: string) => void;
 }
 
@@ -156,6 +157,7 @@ export class TerminalManager {
               effort: msg.spec.effort,
               permissionMode: msg.spec.permissionMode,
               claudeCaps: this.opts.getClaudeCaps?.(),
+              openCodeV2: this.opts.openCodeV2,
               provider: msg.spec.provider ?? null,
             }),
           ];

@@ -127,3 +127,25 @@ it("Pi retains a nonzero process exit and fails incomplete JSON output", () => {
   expect(digest.finish(9, { inferExitCode: true }).result.success).toBe(false);
   expect(new RunOutputDigest("pi").finish(0, { inferExitCode: true }).result.success).toBe(false);
 });
+
+it("OpenCode v2 uses the process exit and terminal events, not recovered retries", () => {
+  const digest = new RunOutputDigest("opencode");
+  digest.push("[optio] Starting OpenCode v2 with a private server");
+  digest.push(
+    '{"type":"retry","error":{"type":"api","message":"Failed to authenticate. API Error: 401 token expired"}}',
+  );
+  const success = digest.finish(0, { inferExitCode: true });
+  expect(success.result.success).toBe(true);
+  expect(success.auth.matched).toBe(false);
+  expect(digest.finish(17, { inferExitCode: true }).exitCode).toBe(17);
+  digest.push('{"type":"error","error":{"type":"api","message":"provider failed"}}');
+  expect(digest.finish(0, { inferExitCode: true }).result).toMatchObject({
+    success: false,
+    error: "provider failed",
+  });
+});
+
+it("OpenCode v1 keeps the existing exit inference without the v2 launch marker", () => {
+  const digest = new RunOutputDigest("opencode");
+  expect(digest.finish(17, { inferExitCode: true }).exitCode).toBe(0);
+});

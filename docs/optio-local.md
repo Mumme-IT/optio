@@ -642,6 +642,13 @@ single quoted argv element, never interpolated into shell syntax; a prompt that 
 
 ## Launching agents
 
+Optio Local uses the OpenCode version installed on the paired machine. For
+OpenCode 2, interactive work starts with `opencode mini` and one-shot work
+with `opencode run`. The chosen model is passed to the subcommand. OpenCode 1
+retains its existing launch behavior. After replacing the OpenCode binary,
+restart `optio local up` when its sessions have finished so the daemon picks
+up the new version.
+
 `cli/src/local/agent-command.ts` builds each agent's command line; every value in it is a
 single shell-quoted argv element.
 

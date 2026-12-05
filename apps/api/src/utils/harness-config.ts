@@ -108,6 +108,16 @@ export const EXPORT_OPENCODE_CONFIG: readonly string[] = [
   `if [ -n "\${${OPTIO_OPENCODE_CONFIG}:-}" ]; then export OPENCODE_CONFIG="\$${OPTIO_OPENCODE_CONFIG}"; fi`,
 ];
 
+/**
+ * OpenCode 2 ignores OPENAI_BASE_URL. Its config loader migrates the legacy
+ * provider shape to v2 and merges this overlay with the run's MCP/permissions
+ * file. Keep the endpoint in the environment rather than in the launch log.
+ */
+export const EXPORT_OPENCODE_V2_BASE_URL =
+  'if [ -n "${OPENAI_BASE_URL:-}" ]; then ' +
+  "OPENCODE_CONFIG_CONTENT=$(node -e 'console.log(JSON.stringify({provider:{openai:{options:{baseURL:process.env.OPENAI_BASE_URL}}}}))') || exit 1; " +
+  "export OPENCODE_CONFIG_CONTENT; fi";
+
 /** Copilot's flag naming the run's MCP config file, or nothing. */
 export function copilotMcpConfigFlag(env: Record<string, string>): string {
   const file = env[OPTIO_COPILOT_MCP_CONFIG];

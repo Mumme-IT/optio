@@ -23,6 +23,9 @@ import type { AgentLogEntry } from "@optio/shared";
  * `part.tool` + `part.state.{input,output,status,error}` for a tool call and
  * its result on one line, `part.tokens` + `part.cost` on step_finish.
  *
+ * OpenCode 2.x keeps the part envelope, using part.id for the tool call ID
+ * and { type: "error", error: { type, message } } for run errors.
+ *
  * NOTE: OpenCode support is EXPERIMENTAL. The parser is conservative —
  * unrecognized event types are silently skipped.
  */
@@ -53,7 +56,7 @@ export function parseOpenCodeEvent(
     event.id ??
     event.conversation_id) as string | undefined;
 
-  // OpenCode 1.x writes one line per part: { type, timestamp, sessionID, part }.
+  // Both CLI generations emit { type, timestamp, sessionID, part }.
   if (event.part && typeof event.part === "object") {
     const part = event.part;
     if ((event.type === "text" || event.type === "reasoning") && typeof part.text === "string") {
@@ -72,13 +75,14 @@ export function parseOpenCodeEvent(
       // The call and its result arrive on one line once the tool has run.
       const state = part.state ?? {};
       const args = parseArgs(state.input);
+      const toolUseId = part.callID ?? part.id;
       entries.push({
         taskId,
         timestamp,
         sessionId,
         type: "tool_use",
         content: formatToolUse(part.tool, args),
-        metadata: { toolName: part.tool, toolInput: args, toolUseId: part.callID },
+        metadata: { toolName: part.tool, toolInput: args, toolUseId },
       });
       if (state.status === "error" && state.error) {
         const error = typeof state.error === "string" ? state.error : JSON.stringify(state.error);
@@ -88,7 +92,7 @@ export function parseOpenCodeEvent(
           sessionId,
           type: "error",
           content: `${part.tool}: ${error}`,
-          metadata: { toolUseId: part.callID },
+          metadata: { toolUseId },
         });
       } else if (typeof state.output === "string" && state.output.trim()) {
         const trimmed = state.output.length > 300 ? state.output.slice(0, 300) + "…" : state.output;
@@ -98,7 +102,7 @@ export function parseOpenCodeEvent(
           sessionId,
           type: "tool_result",
           content: trimmed,
-          metadata: { toolUseId: part.callID },
+          metadata: { toolUseId },
         });
       }
       return { entries, sessionId };

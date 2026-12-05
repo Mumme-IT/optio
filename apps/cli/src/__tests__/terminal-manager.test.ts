@@ -107,6 +107,29 @@ beforeEach(() => {
   h.spawned.length = 0;
 });
 
+describe("OpenCode agent spawn", () => {
+  it.each([
+    [false, "opencode"],
+    [true, "opencode mini"],
+  ])("selects the interactive command for v2=%s", (openCodeV2, executable) => {
+    const { sent, manager } = setup({ openCodeV2 });
+    manager.spawn({
+      type: "spawn",
+      terminalId: "opencode-session",
+      dir: os.tmpdir(),
+      cols: 80,
+      rows: 24,
+      spec: { kind: "agent", agent: "opencode", model: "openai/gpt-6.2-sol", prompt: "Say hi" },
+    });
+    expect(h.spawned[0].spawnArgs).toEqual([
+      "-l",
+      "-c",
+      `${executable} --model 'openai/gpt-6.2-sol' --prompt 'Say hi'`,
+    ]);
+    expect(sent).toContainEqual({ type: "started", terminalId: "opencode-session" });
+  });
+});
+
 describe("output subscription", () => {
   it("does not send output frames before an attach", () => {
     const { sent, manager } = setup();

@@ -1,12 +1,8 @@
 import { shellQuote } from "@optio/shared";
-import { OPENCODE_AUTO_APPROVE_FLAG, opencodeHeadlessEnabled } from "@optio/agent-adapters";
+import { opencodeRunCommand } from "./opencode-run-command.js";
 import { piCommand } from "../utils/pi-command.js";
 import { EXPORT_CODEX_API_KEY, EXPORT_CODEX_HOME } from "../utils/codex-config.js";
-import {
-  copilotMcpConfigFlag,
-  EXPORT_GEMINI_HOME,
-  EXPORT_OPENCODE_CONFIG,
-} from "../utils/harness-config.js";
+import { copilotMcpConfigFlag, EXPORT_GEMINI_HOME } from "../utils/harness-config.js";
 
 /** The first stdin line for Claude Code's stream-json input: the prompt as a user message. */
 export function buildInitialClaudeStreamMessage(prompt: string): string {
@@ -94,20 +90,8 @@ export function buildPooledAgentCommand(
         `  -p "$OPTIO_PROMPT"`,
       ];
     }
-    case "opencode": {
-      const modelFlag = env.OPTIO_OPENCODE_MODEL ? ` --model ${q(env.OPTIO_OPENCODE_MODEL)}` : "";
-      const agentFlag = env.OPTIO_OPENCODE_AGENT ? ` --agent ${q(env.OPTIO_OPENCODE_AGENT)}` : "";
-      const autoApprove = opencodeHeadlessEnabled() ? ` ${OPENCODE_AUTO_APPROVE_FLAG}` : "";
-      // `opencode run` reads stdin to EOF before it starts whenever stdin is
-      // not a TTY; the pod exec hands it a pipe that never closes.
-      return [
-        `echo "[optio] Running ${label} (OpenCode)..."`,
-        ...EXPORT_OPENCODE_CONFIG,
-        // With the headless rules on, approve what no rule denies, so a
-        // headless ask never aborts (#585).
-        `opencode run --format json${autoApprove}${modelFlag}${agentFlag} "$OPTIO_PROMPT" </dev/null`,
-      ];
-    }
+    case "opencode":
+      return [`echo "[optio] Running ${label} (OpenCode)..."`, ...opencodeRunCommand(env)];
     case "gemini": {
       const modelFlag = env.OPTIO_GEMINI_MODEL ? ` -m ${q(env.OPTIO_GEMINI_MODEL)}` : "";
       const approvalFlag = env.OPTIO_GEMINI_APPROVAL_MODE

@@ -8,6 +8,7 @@
 import { getAdapter, type AgentResultParser } from "@optio/agent-adapters";
 import type { AgentResult } from "@optio/shared";
 import { detectAuthFailureInLine, type AuthFailureDetection } from "./auth-failure-detector.js";
+import { OPENCODE_V2_RUN_START } from "./opencode-run-command.js";
 
 export interface RunOutputVerdict {
   result: AgentResult;
@@ -22,7 +23,7 @@ export class RunOutputDigest {
   private readonly inference: ExitCodeInference;
   private auth: AuthFailureDetection = { matched: false };
 
-  constructor(agentType: string) {
+  constructor(private readonly agentType: string) {
     this.parser = getAdapter(agentType).createResultParser();
     this.inference = new ExitCodeInference(agentType);
   }
@@ -31,7 +32,9 @@ export class RunOutputDigest {
   push(line: string): void {
     this.parser.push(line);
     this.inference.push(line);
-    if (!this.auth.matched) this.auth = detectAuthFailureInLine(line);
+    if (!this.auth.matched && !(this.agentType === "opencode" && openCodeType(line) === "retry")) {
+      this.auth = detectAuthFailureInLine(line);
+    }
   }
 
   /**
@@ -40,9 +43,9 @@ export class RunOutputDigest {
    * read it: for Claude (and Cursor, which emits Claude's result event) a
    * `result` event seen is authoritative (`is_error` decides, whatever the
    * process exit), then a fatal raw line, and only an output that says
-   * neither leaves it to the process's exit code; every other agent's code
-   * is its failure signals alone (1 or 0) — its process's exit code is
-   * ignored, as it was before the run protocol. Without `inferExitCode`
+   * neither leaves it to the process's exit code. Pi uses the process exit;
+   * OpenCode v2 checks it and terminal error events. Other agents keep
+   * their historical output-only inference. Without `inferExitCode`
    * (Job runs, agent turns) the process's exit code is the code, as it
    * always was.
    */
@@ -60,6 +63,7 @@ export class ExitCodeInference {
   private readonly kind: string;
   private firstResult: number | null = null;
   private flagged = false;
+  private opencodeV2 = false;
 
   constructor(agentType: string) {
     this.kind =
@@ -70,6 +74,16 @@ export class ExitCodeInference {
 
   push(line: string): void {
     if (this.kind === "pi") return;
+    if (this.kind === "opencode") {
+      if (line.trim() === OPENCODE_V2_RUN_START) {
+        this.opencodeV2 = true;
+        return;
+      }
+      if (this.opencodeV2) {
+        if (openCodeType(line) === "error") this.flagged = true;
+        return;
+      }
+    }
     if (this.kind === "claude-code") {
       // The NDJSON result event is the authoritative source for Claude's
       // exit status. Raw string matching on JSON lines produces false
@@ -118,16 +132,26 @@ export class ExitCodeInference {
   /**
    * The run's exit code, the output read with the process's own. Claude and
    * Cursor: a result event seen decides (its `is_error`); else a failure
-   * signal is 1; else the process's exit code. Every other agent: its
-   * failure signals alone — the exit code is not consulted (the old
-   * whole-output `inferExitCode` of the task and review workers).
+   * signal is 1; else the process's exit code. Pi uses the process exit.
+   * OpenCode v2 checks the process exit and terminal events. Other agents
+   * retain the old output-only failure inference.
    */
   resolve(processExitCode: number): number {
     if (this.kind === "pi") return processExitCode;
+    if (this.opencodeV2) return processExitCode || (this.flagged ? 1 : 0);
     if (this.kind !== "claude-code" && this.kind !== "cursor") return this.flagged ? 1 : 0;
     if (this.firstResult !== null) return this.firstResult;
     if (this.flagged) return 1;
     return processExitCode;
+  }
+}
+
+function openCodeType(line: string): unknown {
+  if (!line.trimStart().startsWith("{")) return;
+  try {
+    return JSON.parse(line).type;
+  } catch {
+    return undefined;
   }
 }
 

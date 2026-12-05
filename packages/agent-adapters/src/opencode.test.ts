@@ -389,3 +389,51 @@ describe("OpenCodeAdapter — OpenCode 1.x part events", () => {
     expect(result.error).toBe("401 unauthorized");
   });
 });
+
+describe("OpenCodeAdapter — OpenCode v2.4 run output", () => {
+  const adapter = new OpenCodeAdapter();
+  const logs = (...events: object[]) => events.map((event) => JSON.stringify(event)).join("\n");
+
+  it("handles v2 parts, including fallback text increments and recovered retries", () => {
+    const sessionID = "ses_v2";
+    const text = (value: string) => ({
+      type: "text",
+      sessionID,
+      part: { type: "text", id: "prt_v2", sessionID, text: value },
+    });
+    const result = adapter.parseResult(
+      0,
+      logs(
+        { type: "retry", sessionID, error: { type: "api", message: "provider overloaded" } },
+        text("OK"),
+        text(" "),
+        text("now"),
+        {
+          type: "step_finish",
+          sessionID,
+          part: {
+            type: "step-finish",
+            reason: "stop",
+            cost: 0.01,
+            tokens: { input: 21, output: 2, reasoning: 0, cache: { read: 3, write: 0 } },
+          },
+        },
+      ),
+    );
+    expect(result).toMatchObject({
+      success: true,
+      summary: "OK now",
+      inputTokens: 24,
+      outputTokens: 2,
+      costUsd: 0.01,
+    });
+  });
+
+  it("keeps a v2 terminal error terminal", () => {
+    const error = { type: "unknown", message: "Could not resolve OpenCode server" };
+    expect(adapter.parseResult(1, logs({ type: "error", sessionID: "", error }))).toMatchObject({
+      success: false,
+      error: error.message,
+    });
+  });
+});
