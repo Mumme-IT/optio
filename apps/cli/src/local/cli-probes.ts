@@ -57,6 +57,17 @@ export async function probeClaudeCli(): Promise<ClaudeCliCaps | null> {
   return help ? parseClaudeHelp(help) : null;
 }
 
+/** V1 prints the bare version; V2 also prints `opencode v2.x.y`. */
+export function isOpenCodeV2(output: string): boolean {
+  return /^(?:opencode\s+)?v?2\.\d+\.\d+(?:[-+][\w.+-]+)?$/m.test(output.trim());
+}
+
+/** Ask the same login shell used to run agents, without starting a session. */
+export async function probeOpenCodeV2(): Promise<boolean> {
+  const version = await runInLoginShell("opencode --version", 5_000).catch(() => "");
+  return isOpenCodeV2(version);
+}
+
 /**
  * Normalize a Codex model catalog (`codex debug models`, or the
  * `models_cache.json` Codex keeps): the models Codex lists in its picker,

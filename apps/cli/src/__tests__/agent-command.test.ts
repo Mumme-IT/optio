@@ -222,3 +222,35 @@ describe("buildAgentCommand permissions and effort", () => {
     expect(buildAgentCommand("gemini", "p", SETTINGS, o)).toBe(`gemini -i 'p'`);
   });
 });
+
+describe("OpenCode 2 launch", () => {
+  const options = { openCodeV2: true, model: "openai/gpt-6.2-sol" };
+
+  it("uses mini for interactive work and passes the prompt as one quoted argument", () => {
+    expect(buildAgentCommand("opencode", "don't $(whoami)", SETTINGS, options)).toBe(
+      `opencode mini --model 'openai/gpt-6.2-sol' --prompt 'don'\\''t $(whoami)'`,
+    );
+    expect(buildAgentCommand("opencode", undefined, SETTINGS, { openCodeV2: true })).toBe(
+      "opencode mini",
+    );
+  });
+
+  it("resumes interactively by session ID", () => {
+    expect(
+      buildAgentCommand("opencode", undefined, SETTINGS, { ...options, resumeSessionId: "ses_1" }),
+    ).toBe("opencode mini --model 'openai/gpt-6.2-sol' --session 'ses_1'");
+  });
+
+  it("runs one-shot work and one-shot resumes with run", () => {
+    expect(buildAgentCommand("opencode", "-h", SETTINGS, { ...options, mode: "headless" })).toBe(
+      "opencode run --model 'openai/gpt-6.2-sol' ' -h'",
+    );
+    expect(
+      buildAgentCommand("opencode", "continue", SETTINGS, {
+        ...options,
+        mode: "headless",
+        resumeSessionId: "ses_1",
+      }),
+    ).toBe("opencode run --model 'openai/gpt-6.2-sol' --session 'ses_1' 'continue'");
+  });
+});
