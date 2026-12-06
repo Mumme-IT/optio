@@ -44,7 +44,7 @@ jobs:
             node -e "require(\"node-pty\"); require(\"ws\")"
             node dist/optio.js --version
             grep -q "opencode mini" dist/optio.js
-            test -r /app/src/services/opencode-run-command.ts
+            test -r /app/apps/api/src/services/opencode-run-command.ts
           '
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
