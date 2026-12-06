@@ -137,10 +137,19 @@ RUN case ",${AGENT_CLIS}," in *,all,*|*,copilot,*) npm install -g @github/copilo
 # unavailable (matches the @github/copilot and openclaw fallbacks).
 ARG OPENCODE_INSTALL_METHOD=script
 ARG OPENCODE_VERSION=1.14.20
-RUN case ",${AGENT_CLIS}," in *,all,*|*,opencode,*) if [ "$OPENCODE_INSTALL_METHOD" = npm ]; then npm install -g "opencode-ai@${OPENCODE_VERSION}"; else (curl -fsSL https://opencode.ai/install | VERSION="${OPENCODE_VERSION}" bash \
-  && mv /root/.opencode/bin/opencode /usr/local/bin/ \
-  && rm -rf /root/.opencode) \
-  || echo "WARN: opencode install failed; opencode agent will not be available in this image"; fi ;; esac
+# Opt in to the known v2 build independently of the v1 OPENCODE_VERSION.
+RUN --mount=type=bind,source=scripts/install-opencode-v2.sh,target=/tmp/install-opencode-v2.sh \
+    case ",${AGENT_CLIS}," in *,all,*|*,opencode,*) \
+      case "$OPENCODE_INSTALL_METHOD" in \
+        v2-pinned) sh /tmp/install-opencode-v2.sh ;; \
+        npm) npm install -g "opencode-ai@${OPENCODE_VERSION}" ;; \
+        script) (curl -fsSL https://opencode.ai/install | VERSION="${OPENCODE_VERSION}" bash \
+          && mv /root/.opencode/bin/opencode /usr/local/bin/ \
+          && rm -rf /root/.opencode) \
+          || echo "WARN: opencode install failed; opencode agent will not be available in this image" ;; \
+        *) echo "Unknown OpenCode install method: $OPENCODE_INSTALL_METHOD" >&2; exit 1 ;; \
+      esac ;; \
+    esac
 
 # Google Gemini CLI
 RUN case ",${AGENT_CLIS}," in *,all,*|*,gemini,*) npm install -g --allow-scripts=@github/keytar,node-pty @google/gemini-cli ;; esac
