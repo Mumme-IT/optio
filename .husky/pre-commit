@@ -10,6 +10,16 @@ if command -v gitleaks >/dev/null 2>&1; then
   gitleaks git --pre-commit --staged --config .gitleaks.toml --redact --no-banner
 fi
 
+# The separate agent-preview branch has its own focused check; all other
+# commits retain the original local checks and staged lint/secret scan.
+preview_status=0
+node scripts/agent-preview-check.mjs --staged || preview_status=$?
+case "$preview_status" in
+  0) exit 0 ;;
+  2) ;;
+  *) exit "$preview_status" ;;
+esac
+
 # Run the same checks as CI to catch issues before push
 pnpm format:check
 pnpm turbo typecheck

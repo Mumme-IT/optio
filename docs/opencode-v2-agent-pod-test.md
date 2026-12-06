@@ -13,6 +13,25 @@ The OpenCode 2.4.4 binary is checksum-verified against the selected native npm
 package. No npm lifecycle script runs for this installation. The standard
 Optio image entrypoint, bridge, user and Pod utilities are unchanged.
 
+## Fast preview
+
+Push only to `Mumme-IT/optio:test/opencode-v2-agent-image`. The branch-only
+hook accepts just the image, its smoke test, and the preview machinery. It
+runs focused syntax and scope checks instead of the full release suite.
+All other push destinations retain the existing checks. A Kubernetes smoke
+runs after the image artifact is uploaded; the artifact is not a release or
+a successful Kubernetes verdict.
+
+Download the commit-named Actions artifact. In its extracted directory:
+
+```sh
+sha256sum -c SHA256SUMS
+zstd -dc image.tar.zst | docker load
+```
+
+The artifact expires after three days. It does not publish to a registry,
+change the default image, or redeploy an existing Optio instance.
+
 ## Stage 1: image/runtime smoke
 
 The branch-only CI job builds and imports the artifact into a new one-node

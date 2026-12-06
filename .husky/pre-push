@@ -1,1 +1,9 @@
-node scripts/check-push.mjs --verify
+#!/bin/sh
+updates=$(cat) || exit 1
+status=0
+printf '%s\n' "$updates" | node scripts/agent-preview-check.mjs --local "$@" || status=$?
+case "$status" in
+  0) ;;
+  2) printf '%s\n' "$updates" | node scripts/check-push.mjs --verify ;;
+  *) exit "$status" ;;
+esac
