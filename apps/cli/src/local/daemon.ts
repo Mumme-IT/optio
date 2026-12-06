@@ -38,7 +38,12 @@ import { CodexSessionFinder } from "./codex-sessions.js";
 import { codexThreadIdFromPath } from "./codex-transcript.js";
 import { readSessionTranscript } from "./transcript-backfill.js";
 import { fetchCodexLimitsLive, readAgentLimits } from "./codex-limits.js";
-import { probeClaudeCli, probeCodexModels, type ClaudeCliCaps } from "./cli-probes.js";
+import {
+  probeClaudeCli,
+  probeCodexModels,
+  probeOpenCodeV2,
+  type ClaudeCliCaps,
+} from "./cli-probes.js";
 import {
   freshClaudeCredentials,
   hasClaudeCredentials,
@@ -247,6 +252,8 @@ export async function runDaemon(opts: {
     },
   });
 
+  // Resolve before connecting: a queued spawn may arrive as soon as the host is online.
+  const openCodeV2 = await probeOpenCodeV2();
   const manager = new TerminalManager({
     send,
     attention,
@@ -262,6 +269,7 @@ export async function runDaemon(opts: {
     zdotDir,
     getHookServerPort: () => hookServer.port,
     getClaudeCaps: () => claudeCaps,
+    openCodeV2,
     onStatus: status,
   });
 

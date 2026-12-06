@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OPENAI_CATALOG, resolveModelId } from "@optio/shared";
-import { parseClaudeHelp, parseCodexModels } from "../local/cli-probes.js";
+import { isOpenCodeV2, parseClaudeHelp, parseCodexModels } from "../local/cli-probes.js";
 
 // Trimmed from `claude --help` (Claude Code 2.1.282): the choices wrap
 // across lines, and `default` (Manual's config value) isn't listed.
@@ -331,4 +331,16 @@ describe("the OpenAI baseline catalog", () => {
       expect(OPENAI_CATALOG.models.map((m) => m.id)).toContain(target);
     }
   });
+});
+
+describe("isOpenCodeV2", () => {
+  it.each(["opencode v2.4.4", "2.0.0-beta.1", "shell startup notice\nopencode v2.4.4\n"])(
+    "recognizes v2 version output: %s",
+    (output) => expect(isOpenCodeV2(output)).toBe(true),
+  );
+
+  it.each(["1.14.20", "opencode v3.1.0", "unknown version 2.4.4", ""])(
+    "does not assume v2 for other output: %s",
+    (output) => expect(isOpenCodeV2(output)).toBe(false),
+  );
 });

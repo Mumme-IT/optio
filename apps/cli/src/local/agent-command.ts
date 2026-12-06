@@ -14,9 +14,8 @@ export interface AgentCommandOptions {
   mode?: LocalAgentSessionMode;
   /**
    * Resume this agent session instead of starting fresh. Interactive, except
-   * for Claude Code and Codex in headless mode (`claude -p --resume`, `codex
-   * exec resume`), which is how a local Repo Task picks its own session back
-   * up after review feedback.
+   * for Claude Code, Codex and OpenCode 2 in headless mode, where a local
+   * Repo Task may pick its session back up after review feedback.
    */
   resumeSessionId?: string;
   /** Model override for the agent CLI (`--model` / `-m`). */
@@ -36,6 +35,8 @@ export interface AgentCommandOptions {
    * with them, so they are left out; unknown = pass them.
    */
   claudeCaps?: ClaudeCliCaps | null;
+  /** OpenCode 2 moved the root prompt and model flags to `mini`. */
+  openCodeV2?: boolean;
   /**
    * Reach the models through a model provider (Amazon Bedrock) with this
    * machine's own AWS credentials: its region and, optionally, which of the
@@ -165,6 +166,11 @@ function agentCli(
     }
     case "opencode": {
       const m = model ? ` --model ${model}` : "";
+      if (opts.openCodeV2) {
+        const session = resume ? ` --session ${resume}` : "";
+        if (opts.mode === "headless") return `opencode run${m}${session}` + (p ? ` ${p}` : "");
+        return `opencode mini${m}${session}` + (p ? ` --prompt ${p}` : "");
+      }
       if (headless) return `opencode run${m}` + (p ? ` ${p}` : "");
       return `opencode${m}` + (p ? ` --prompt ${p}` : "");
     }
