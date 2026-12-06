@@ -18,7 +18,7 @@ chmod 700 "$dir/k3d"
   --no-lb --kubeconfig-update-default=false --kubeconfig-switch-context=false \
   --api-port 127.0.0.1:6550 --k3s-arg='--disable=traefik,servicelb,metrics-server@server:0' --wait --timeout 120s
 "$dir/k3d" image import "$image" -c "$cluster"
-kb() { docker exec -i "$node" k3s kubectl "$@"; }
+kb() { docker exec -i "$node" kubectl --kubeconfig=/etc/rancher/k3s/k3s.yaml "$@"; }
 
 kb create namespace "$ns"
 kb label namespace "$ns" pod-security.kubernetes.io/enforce=restricted
